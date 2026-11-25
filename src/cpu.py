@@ -10,3 +10,17 @@ class Chip8:
         self.sound_timer = 0
         self.display = bytearray(64 * 32)
         self.keypad = bytearray(16)
+
+    def load_rom(self, path):
+        with open(path, "rb") as file:
+            # Read data from file
+            data = file.read()
+
+        # Check if rom fits in memory
+        rom_length = len(data)
+        memory_length = len(self.memory) - 0x200
+
+        if rom_length > memory_length:
+            raise ValueError("ROM exceeds available memory")
+
+        self.memory[0x200 : (0x200 + rom_length)] = data
