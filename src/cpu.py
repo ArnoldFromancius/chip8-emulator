@@ -24,3 +24,17 @@ class Chip8:
             raise ValueError("ROM exceeds available memory")
 
         self.memory[0x200 : (0x200 + rom_length)] = data
+
+    def fetch_opcode(self):
+
+        # Check for out of mem bounds condition
+        mem_start = 0x200
+        mem_end = len(self.memory) - 1
+        if self.pc < mem_start or self.pc + 1 > mem_end:
+            raise IndexError("Program out of memory bounds")
+
+        # We get 1st byte, shift to left to create space for 2nd byte and OR them
+        opcode = (self.memory[self.pc] << 8) | self.memory[self.pc + 1]
+        # Move PC to next 2byte instruction
+        self.pc += 2
+        return opcode
