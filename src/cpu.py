@@ -5,11 +5,23 @@ class Chip8:
         self.i = 0
         self.pc = 0x200
         self.stack = [0] * 16
-        self.stack_pointer = 0
+        self.sp = 0
         self.delay_timer = 0
         self.sound_timer = 0
         self.display = bytearray(64 * 32)
         self.keypad = bytearray(16)
+
+    def pop_stack(self):
+        if self.sp <= 0:
+            raise IndexError("Stack underflow!")
+        self.sp -= 1
+        return self.stack[self.sp]
+
+    def push_stack(self, address):
+        if self.sp >= len(self.stack):
+            raise IndexError("Stack overflow!")
+        self.stack[self.sp] = address
+        self.sp += 1
 
     def load_rom(self, path):
         with open(path, "rb") as file:
@@ -38,3 +50,51 @@ class Chip8:
         # Move PC to next 2byte instruction
         self.pc += 2
         return opcode
+
+    def decode_execute(self, opcode):
+        # Split opcode int 4 nibbles
+        nibbles = (
+            (opcode & 0xF000) >> 12,
+            (opcode & 0x0F00) >> 8,
+            (opcode & 0x00F0) >> 4,
+            (opcode & 0x000F),
+        )
+        nn = opcode & 0x00FF
+        nnn = opcode & 0x0FFF
+
+        match nibbles:
+            case (0x0, 0x0, 0xE, 0x0):
+                self.clear_screen()
+
+            case (0x0, 0x0, 0xE, 0xE):  # Return from subroutine
+                self.pc = self.pop_stack()
+
+            case (0x1, _, _, _):  # 1NNN
+                self.pc = nnn
+
+            case (0x2, _, _, _):  # 2NNN
+                self.push_stack(self.pc)
+                self.pc = nnn
+
+            case (0x3, x, _, _):  #  3XNN
+                if self.v[x] == nn:
+                    self.pc += 2
+            case (0x6, x, _, _):  # 6XNN
+                self.v[x] = nn
+
+            case (0x7, x, _, _):  #  7XNN
+                self.v[x] = (self.v[x] + nn) & 0xFF
+
+            case (0x8, x, y, 0x0):  # 8XY0
+                self.v[x] = self.v[y]
+
+            case (0x8, x, y, 0x4):  # 8XY4
+                total = self.v[x] + self.v[y]
+                self.v[x] = total & 0xFF
+                self.v[0xF] = 1 if total > 0xFF else 0
+
+            case _:
+                raise NotImplementedError(f"Opcode 0x{opcode:04X}")
+
+    def clear_screen(self):
+        self.display[:] = bytes(len(self.display))  # sets to all 0s

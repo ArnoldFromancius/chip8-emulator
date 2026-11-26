@@ -5,9 +5,12 @@ def main():
     vm = Chip8()
     vm.load_rom("roms/test.ch8")
 
-    for _ in range(3):
+    for _ in range(2):
         opcode = vm.fetch_opcode()
-        print(f"Opcode: {opcode:04X}, PC: {vm.pc:04X}")
+        vm.decode_execute(opcode)
+
+    print(list(vm.v))
+    print(hex(vm.pc))
 
 
 if __name__ == "__main__":
