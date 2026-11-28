@@ -166,3 +166,226 @@ def test_nested_subroutine_calls():
     vm.decode_execute(0x00EE)
     assert vm.pc == 0x202
     assert vm.sp == 0
+
+
+def test_4xnn_skip():
+    vm = Chip8()
+    vm.pc = 0x202
+    vm.v[3] = 0x43
+    vm.decode_execute(0x4342)
+
+    assert vm.pc == 0x204
+
+
+def test_4xnn_no_skip():
+    vm = Chip8()
+    vm.pc = 0x202
+    vm.v[3] = 0x42
+    vm.decode_execute(0x4342)
+
+    assert vm.pc == 0x202
+
+
+def test_5xy0_skip():
+    vm = Chip8()
+    vm.pc = 0x202
+    vm.v[3] = 20
+    vm.v[4] = 20
+    vm.decode_execute(0x5340)
+    assert vm.pc == 0x204
+
+
+def test_5xy0_no_skip():
+    vm = Chip8()
+    vm.pc = 0x202
+    vm.v[3] = 20
+    vm.v[4] = 30
+    vm.decode_execute(0x5340)
+
+    assert vm.pc == 0x202
+
+
+def test_9xy0_skip():
+    vm = Chip8()
+    vm.pc = 0x202
+    vm.v[3] = 20
+    vm.v[4] = 30
+    vm.decode_execute(0x9340)
+
+    assert vm.pc == 0x204
+
+
+def test_9xy0_no_skip():
+    vm = Chip8()
+    vm.pc = 0x202
+    vm.v[3] = 20
+    vm.v[4] = 20
+    vm.decode_execute(0x9340)
+
+    assert vm.pc == 0x202
+
+
+def test_bitwise_or():
+    vm = Chip8()
+    vm.v[3] = 0xAC
+    vm.v[4] = 0xCA
+    vm.decode_execute(0x8341)
+
+    assert vm.v[3] == 0xEE
+    assert vm.v[4] == 0xCA
+
+
+def test_bitwise_and():
+    vm = Chip8()
+    vm.v[3] = 0xAC
+    vm.v[4] = 0xCA
+    vm.decode_execute(0x8342)
+
+    assert vm.v[3] == 0x88
+    assert vm.v[4] == 0xCA
+
+
+def test_bitwise_xor():
+    vm = Chip8()
+    vm.v[3] = 0xAC
+    vm.v[4] = 0xCA
+    vm.decode_execute(0x8343)
+
+    assert vm.v[3] == 0x66
+    assert vm.v[4] == 0xCA
+
+
+def test_subtract_with_borrow():
+    vm = Chip8()
+    vm.v[3] = 10
+    vm.v[4] = 30
+    vm.v[0xF] = 1
+    vm.decode_execute(0x8345)
+
+    assert vm.v[3] == 236
+    assert vm.v[0xF] == 0
+
+
+def test_subtract_without_borrow():
+    vm = Chip8()
+    vm.v[3] = 30
+    vm.v[4] = 10
+    vm.decode_execute(0x8345)
+
+    assert vm.v[3] == 20
+    assert vm.v[0xF] == 1
+
+
+def test_subtract_equal():
+    vm = Chip8()
+    vm.v[3] = 30
+    vm.v[4] = 30
+    vm.decode_execute(0x8345)
+
+    assert vm.v[3] == 0
+    assert vm.v[0xF] == 1
+
+
+def test_reverse_subtract_with_borrow():
+    vm = Chip8()
+    vm.v[3] = 30
+    vm.v[4] = 10
+    vm.v[0xF] = 1
+    vm.decode_execute(0x8347)
+
+    assert vm.v[3] == 236
+    assert vm.v[0xF] == 0
+
+
+def test_reverse_subtract_without_borrow():
+    vm = Chip8()
+    vm.v[3] = 10
+    vm.v[4] = 30
+    vm.decode_execute(0x8347)
+
+    assert vm.v[3] == 20
+    assert vm.v[0xF] == 1
+
+
+def test_reverse_subtract_equal():
+    vm = Chip8()
+    vm.v[3] = 30
+    vm.v[4] = 30
+    vm.decode_execute(0x8347)
+
+    assert vm.v[3] == 0
+    assert vm.v[0xF] == 1
+
+
+def test_subtract_aliasing1():
+    vm = Chip8()
+    vm.v[4] = 10
+    vm.v[0xF] = 30
+    vm.decode_execute(0x8F45)
+
+    assert vm.v[0xF] == 1
+
+
+def test_subtract_aliasing2():
+    vm = Chip8()
+    vm.v[4] = 10
+    vm.v[0xF] = 30
+    vm.decode_execute(0x8F47)
+
+    assert vm.v[0xF] == 0
+
+
+def test_rshift_lsb_set():
+    vm = Chip8()
+    vm.v[3] = 0xB3
+    vm.v[0xF] = 0
+    vm.decode_execute(0x8346)
+
+    assert vm.v[3] == 0x59
+    assert vm.v[0xF] == 1
+
+
+def test_rshift_lsb_clear():
+    vm = Chip8()
+    vm.v[3] = 0xB2
+    vm.v[0xF] = 1
+    vm.decode_execute(0x8346)
+
+    assert vm.v[3] == 0x59
+    assert vm.v[0xF] == 0
+
+
+def test_lshift_msb_set():
+    vm = Chip8()
+    vm.v[3] = 0xB3
+    vm.v[0xF] = 0
+    vm.decode_execute(0x834E)
+
+    assert vm.v[3] == 0x66
+    assert vm.v[0xF] == 1
+
+
+def test_lshift_msb_clear():
+    vm = Chip8()
+    vm.v[3] = 0x33
+    vm.v[0xF] = 1
+    vm.decode_execute(0x834E)
+
+    assert vm.v[3] == 0x66
+    assert vm.v[0xF] == 0
+
+
+def test_shift_aliasing1():
+    vm = Chip8()
+    vm.v[0xF] = 0xB3
+    vm.decode_execute(0x8F46)
+
+    assert vm.v[0xF] == 1
+
+
+def test_shift_aliasing2():
+    vm = Chip8()
+    vm.v[0xF] = 0xB3
+    vm.decode_execute(0x8F4E)
+
+    assert vm.v[0xF] == 1

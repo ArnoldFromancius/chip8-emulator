@@ -63,7 +63,7 @@ class Chip8:
         nnn = opcode & 0x0FFF
 
         match nibbles:
-            case (0x0, 0x0, 0xE, 0x0):
+            case (0x0, 0x0, 0xE, 0x0):  # CLS
                 self.clear_screen()
 
             case (0x0, 0x0, 0xE, 0xE):  # Return from subroutine
@@ -79,6 +79,15 @@ class Chip8:
             case (0x3, x, _, _):  #  3XNN
                 if self.v[x] == nn:
                     self.pc += 2
+
+            case (0x4, x, _, _):  #  4XNN
+                if self.v[x] != nn:
+                    self.pc += 2
+
+            case (0x5, x, y, 0):  #  5XY0
+                if self.v[x] == self.v[y]:
+                    self.pc += 2
+
             case (0x6, x, _, _):  # 6XNN
                 self.v[x] = nn
 
@@ -92,6 +101,39 @@ class Chip8:
                 total = self.v[x] + self.v[y]
                 self.v[x] = total & 0xFF
                 self.v[0xF] = 1 if total > 0xFF else 0
+
+            case (0x8, x, y, 1):  #  8XY1 (OR)
+                self.v[x] = self.v[x] | self.v[y]
+
+            case (0x8, x, y, 2):  #  8XY2 (AND)
+                self.v[x] = self.v[x] & self.v[y]
+
+            case (0x8, x, y, 3):  #  8XY3 (XOR)
+                self.v[x] = self.v[x] ^ self.v[y]
+
+            case (0x8, x, y, 5):  #  8XY5
+                result = self.v[x] - self.v[y]
+                self.v[x] = result & 0xFF
+                self.v[0xF] = 1 if result >= 0 else 0
+
+            case (0x8, x, y, 7):  #  8XY7
+                result = self.v[y] - self.v[x]
+                self.v[x] = result & 0xFF
+                self.v[0xF] = 1 if result >= 0 else 0
+
+            case (0x8, x, y, 6):  #  8XY6 shift right
+                lsb = self.v[x] & 0x01  # Isolate rightmost bit
+                self.v[x] >>= 1  # Shift right by 1
+                self.v[0xF] = lsb  # Set v[F] to lsb(lost in top operation)
+
+            case (0x8, x, y, 0xE):  #  8XYE shift leftt
+                msb = (self.v[x] >> 7) & 0x01  # shift rightmost bit lsb and collect
+                self.v[x] = (self.v[x] << 1) & 0xFF  # Shift right by 1
+                self.v[0xF] = msb  # Set v[F] to msb(lost in top operation)
+
+            case (0x9, x, y, 0):  #  9XY0
+                if self.v[x] != self.v[y]:
+                    self.pc += 2
 
             case _:
                 raise NotImplementedError(f"Opcode 0x{opcode:04X}")
