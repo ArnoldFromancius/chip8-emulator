@@ -389,3 +389,100 @@ def test_shift_aliasing2():
     vm.decode_execute(0x8F4E)
 
     assert vm.v[0xF] == 1
+
+
+def test_load_index():
+    vm = Chip8()
+    vm.decode_execute(0xA350)
+
+    assert vm.i == 0x350
+
+
+def test_add_to_index():
+    vm = Chip8()
+    vm.v[3] = 5
+    vm.i = 0x350
+    vm.v[0xF] = 9  # to make sure its not altered
+    vm.decode_execute(0xF31E)
+
+    assert vm.i == 0x355
+    assert vm.v[3] == 5
+    assert vm.v[0xF] == 9  # verifying if unchanged
+
+
+def test_jump_with_offset():
+    vm = Chip8()
+    vm.v[0] = 6
+    vm.v[3] = 9  # to make sure it's not altered
+    vm.decode_execute(0xB300)
+
+    assert vm.pc == 0x306
+    assert vm.v[3] == 9  # verifying if unchanged
+
+
+def test_jump_with_zero_offset():
+    vm = Chip8()
+    vm.v[0] = 0
+    vm.decode_execute(0xB300)
+
+    assert vm.pc == 0x300
+
+
+def test_store_registers():
+    vm = Chip8()
+    vm.i = 0x350
+    vm.v[0] = 10
+    vm.v[1] = 20
+    vm.v[2] = 30
+    vm.v[3] = 40
+    vm.v[4] = 99  # to check that next register is not affected
+    vm.decode_execute(0xF355)
+
+    assert vm.i == 0x350
+    assert vm.memory[0x350] == 10
+    assert vm.memory[0x351] == 20
+    assert vm.memory[0x352] == 30
+    assert vm.memory[0x353] == 40
+    assert vm.v[4] == 99  # confirm not altered
+    assert len(vm.memory) == 4096
+    assert vm.v[0:4] == bytes([10, 20, 30, 40])
+
+
+def test_load_registers():
+    vm = Chip8()
+    vm.i = 0x350
+    vm.memory[0x350] = 10
+    vm.memory[0x351] = 20
+    vm.memory[0x352] = 30
+    vm.memory[0x353] = 40
+    vm.v[4] = 99  # to check that next register is not affected
+    vm.decode_execute(0xF365)
+
+    assert vm.i == 0x350
+    assert vm.memory[0x350] == 10
+    assert vm.memory[0x351] == 20
+    assert vm.memory[0x352] == 30
+    assert vm.memory[0x353] == 40
+    assert vm.v[4] == 99  # should not be altered
+    assert len(vm.v) == 16
+    assert vm.v[0:4] == bytes([10, 20, 30, 40])
+
+
+def test_store_bounds_check():
+    vm = Chip8()
+    vm.i = 0xFFC
+    vm.decode_execute(0xF355)  # valid since 4 bytes fit till last mem addr
+
+    vm.i = 0xFFD  # out of bounds past last mem addr
+    with pytest.raises(IndexError, match="out of bounds"):
+        vm.decode_execute(0xF355)
+
+
+def test_load_bounds_check():
+    vm = Chip8()
+    vm.i = 0xFFC
+    vm.decode_execute(0xF365)  # valid since 4 bytes fit till last mem addr
+
+    vm.i = 0xFFD  # out of bounds past last mem addr
+    with pytest.raises(IndexError, match="out of bounds"):
+        vm.decode_execute(0xF365)

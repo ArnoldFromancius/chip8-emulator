@@ -1,3 +1,6 @@
+import random
+
+
 class Chip8:
     def __init__(self):
         self.memory = bytearray(4096)
@@ -69,6 +72,18 @@ class Chip8:
             case (0x0, 0x0, 0xE, 0xE):  # Return from subroutine
                 self.pc = self.pop_stack()
 
+            case (0xA, _, _, _):  # ANNN set i to NNN
+                self.i = nnn
+
+            case (0xB, _, _, _):  # BNNN jump with an offset(v[0])
+                self.pc = nnn + self.v[0]
+
+            case (0xC, x, _, _):  # CXNN Random number
+                self.v[x] = random.randint(0, 255) & nn
+
+            case (0xF, x, 1, 0xE):  # FX1E add v[x] to i
+                self.i = self.i + self.v[x]
+
             case (0x1, _, _, _):  # 1NNN
                 self.pc = nnn
 
@@ -130,6 +145,27 @@ class Chip8:
                 msb = (self.v[x] >> 7) & 0x01  # shift rightmost bit lsb and collect
                 self.v[x] = (self.v[x] << 1) & 0xFF  # Shift right by 1
                 self.v[0xF] = msb  # Set v[F] to msb(lost in top operation)
+
+            case (0xF, x, 3, 3):  #  FX33 BCD split int into seperate digits
+                if self.i < 0 or self.i + 3 > len(self.memory):
+                    raise IndexError("Memory out of bounds!")
+                val = self.v[x]
+
+                self.memory[self.i] = val // 100  # Hundreds (integer floor division //)
+                self.memory[self.i + 1] = (val // 10) % 10  # Tens
+                self.memory[self.i + 2] = val % 10  # Ones
+
+            case (0xF, x, 5, 5):  #  FX55 store from regs to memory
+                if self.i < 0 or self.i + x >= len(self.memory):
+                    raise IndexError("Memory/Register out of bounds!")
+
+                self.memory[self.i : self.i + x + 1] = self.v[0 : x + 1]
+
+            case (0xF, x, 6, 5):  #  FX65 load from mem to registers
+                if self.i < 0 or self.i + x >= len(self.memory):
+                    raise IndexError("Memory/Register out of bounds!")
+
+                self.v[0 : x + 1] = self.memory[self.i : self.i + x + 1]
 
             case (0x9, x, y, 0):  #  9XY0
                 if self.v[x] != self.v[y]:
