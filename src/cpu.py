@@ -1,9 +1,12 @@
 import random
 
+from src.constants import FONT, FONT_HEIGHT, FONT_START
+
 
 class Chip8:
     def __init__(self):
         self.memory = bytearray(4096)
+        self.memory[FONT_START : FONT_START + len(FONT)] = FONT
         self.v = bytearray(16)
         self.i = 0
         self.pc = 0x200
@@ -146,6 +149,9 @@ class Chip8:
                 self.v[x] = (self.v[x] << 1) & 0xFF  # Shift right by 1
                 self.v[0xF] = msb  # Set v[F] to msb(lost in top operation)
 
+            case (0xF, x, 2, 9):  #  FX29 sets i to starting point of sprite in v[x]
+                self.i = FONT_START + self.v[x] * FONT_HEIGHT
+
             case (0xF, x, 3, 3):  #  FX33 BCD split int into seperate digits
                 if self.i < 0 or self.i + 3 > len(self.memory):
                     raise IndexError("Memory out of bounds!")
@@ -167,6 +173,9 @@ class Chip8:
 
                 self.v[0 : x + 1] = self.memory[self.i : self.i + x + 1]
 
+            case (0xD, x, y, n):  #  DXYN Draw sprite
+                self.draw_sprite(x, y, n)
+
             case (0x9, x, y, 0):  #  9XY0
                 if self.v[x] != self.v[y]:
                     self.pc += 2
@@ -176,3 +185,36 @@ class Chip8:
 
     def clear_screen(self):
         self.display[:] = bytes(len(self.display))  # sets to all 0s
+
+    def draw_sprite(self, x: int, y: int, height: int):
+
+        if self.i < 0 or self.i + height > len(self.memory):
+            raise IndexError("Sprite memory out of bounds!")
+
+        start_x = self.v[x] % 64
+        start_y = self.v[y] % 32
+
+        self.v[0xF] = 0  # reset collision flag before drawing
+
+        for row in range(height):
+            py = start_y + row
+
+            if py >= 32:  # Clip sprites that go off the bottom edge
+                break
+
+            sprite_byte = self.memory[self.i + row]
+            row_offset = py * 64  # Pre-calculate row offset once per row
+
+            for col in range(8):  # loop through all 8 bits
+                px = start_x + col
+
+                if px >= 64:  # Clip sprites that go off the right edge
+                    break
+
+                if (sprite_byte >> (7 - col)) & 1:
+                    idx = row_offset + px  # 2D (px, py) -> 1D flat index
+
+                    if self.display[idx] == 1:
+                        self.v[0xF] = 1
+
+                    self.display[idx] ^= 1
