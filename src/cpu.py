@@ -207,6 +207,19 @@ class Chip8:
             case _:
                 raise NotImplementedError(f"Opcode 0x{opcode:04X}")
 
+    def cycle(self):
+        instruction = self.fetch_opcode()
+        self.decode_execute(instruction)
+
+    def update_timers(self):
+        # process delay timer
+        if self.delay_timer > 0:
+            self.delay_timer -= 1
+
+        # process sound timer
+        if self.sound_timer > 0:
+            self.sound_timer -= 1
+
     def clear_screen(self):
         self.display[:] = bytes(len(self.display))  # sets to all 0s
 
