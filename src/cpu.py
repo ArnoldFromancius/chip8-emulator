@@ -149,6 +149,23 @@ class Chip8:
                 self.v[x] = (self.v[x] << 1) & 0xFF  # Shift right by 1
                 self.v[0xF] = msb  # Set v[F] to msb(lost in top operation)
 
+            case (0xE, x, 9, 0xE):  #  EX9E skips instruction if key v[x] is pressed
+                key = self.v[x] & 0x0F  # Mask to 0x0..0xF to prevent IndexError
+                if self.keypad[key] == 1:
+                    self.pc += 2
+
+            case (0xE, x, 0xA, 1):  #  EXA1 skips instruction if key not v[x] is pressed
+                key = self.v[x] & 0x0F  # Mask to 0x0..0xF to prevent IndexError
+                if self.keypad[key] == 0:
+                    self.pc += 2
+
+            case (0xF, x, 0, 0xA):  #  FX0A Waits for key press
+                for i, key in enumerate(self.keypad):
+                    if key == 1:
+                        self.v[x] = i
+                        return
+                self.pc -= 2
+
             case (0xF, x, 0, 7):  #  FX07 sets v[x] to delay timer
                 self.v[x] = self.delay_timer
             case (0xF, x, 1, 5):  #  FX15 sets delay timer to v[x]
