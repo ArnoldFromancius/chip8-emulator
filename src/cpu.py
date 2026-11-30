@@ -14,6 +14,7 @@ class Chip8:
         self.sp = 0
         self.delay_timer = 0
         self.sound_timer = 0
+        self.waiting_key = None
         self.display = bytearray(64 * 32)
         self.keypad = bytearray(16)
 
@@ -159,11 +160,18 @@ class Chip8:
                 if self.keypad[key] == 0:
                     self.pc += 2
 
-            case (0xF, x, 0, 0xA):  #  FX0A Waits for key press
-                for i, key in enumerate(self.keypad):
-                    if key == 1:
-                        self.v[x] = i
-                        return
+            case (0xF, x, 0, 0xA):  # FX0A
+                if self.waiting_key is None:
+                    for i, key in enumerate(self.keypad):
+                        if key == 1:
+                            self.waiting_key = i
+                            break
+
+                elif self.keypad[self.waiting_key] == 0:
+                    self.v[x] = self.waiting_key
+                    self.waiting_key = None
+                    return
+
                 self.pc -= 2
 
             case (0xF, x, 0, 7):  #  FX07 sets v[x] to delay timer
