@@ -149,6 +149,13 @@ class Chip8:
                 self.v[x] = (self.v[x] << 1) & 0xFF  # Shift right by 1
                 self.v[0xF] = msb  # Set v[F] to msb(lost in top operation)
 
+            case (0xF, x, 0, 7):  #  FX07 sets v[x] to delay timer
+                self.v[x] = self.delay_timer
+            case (0xF, x, 1, 5):  #  FX15 sets delay timer to v[x]
+                self.delay_timer = self.v[x]
+            case (0xF, x, 1, 8):  #  FX18 sets sound timer to v[x]
+                self.sound_timer = self.v[x]
+
             case (0xF, x, 2, 9):  #  FX29 sets i to starting point of sprite in v[x]
                 self.i = FONT_START + self.v[x] * FONT_HEIGHT
 
